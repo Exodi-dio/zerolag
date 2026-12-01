@@ -101,6 +101,12 @@ void Optimizer::markSettingsDirty() {
     m_settingsDirty = true;
 }
 
+void Optimizer::noteLoadLdm(bool lowDetail, bool extraLdm) {
+    m_loadLdm = lowDetail;
+    m_loadExtraLdm = extraLdm;
+    log::info("load-time LDM: lowDetail={} extraLdm={}", lowDetail, extraLdm);
+}
+
 void Optimizer::readSettings() {
     const Settings previous = m_settings;
 
@@ -112,6 +118,7 @@ void Optimizer::readSettings() {
     m_settings.maxTier = mod->getSettingValue<int>("max-tier");
     m_settings.fixedTier = mod->getSettingValue<int>("fixed-tier");
     m_settings.hideVisuals = mod->getSettingValue<bool>("hide-visuals");
+    m_settings.loadLdm = mod->getSettingValue<bool>("load-ldm");
     m_settings.showHud = mod->getSettingValue<bool>("show-hud");
     m_settings.diagnostics = mod->getSettingValue<bool>("diagnostics");
 
@@ -140,14 +147,15 @@ void Optimizer::readSettings() {
         || previous.maxTier != m_settings.maxTier
         || previous.fixedTier != m_settings.fixedTier
         || previous.hideVisuals != m_settings.hideVisuals
+        || previous.loadLdm != m_settings.loadLdm
         || previous.showHud != m_settings.showHud
         || previous.diagnostics != m_settings.diagnostics;
 
     if (changed) {
-        log::info("settings: enabled={} adaptive={} target={} min={} max={} fixed={} hide={} hud={} diag={}",
+        log::info("settings: enabled={} adaptive={} target={} min={} max={} fixed={} hide={} loadLdm={} hud={} diag={}",
             m_settings.enabled, m_settings.adaptive, m_settings.targetFps,
             m_settings.minTier, m_settings.maxTier, m_settings.fixedTier,
-            m_settings.hideVisuals, m_settings.showHud, m_settings.diagnostics);
+            m_settings.hideVisuals, m_settings.loadLdm, m_settings.showHud, m_settings.diagnostics);
         m_appliedTier = -1; // force a re-apply with the new configuration
         if (m_tier >= 0) {
             m_tier = std::clamp(m_tier, m_settings.minTier, m_settings.maxTier);
@@ -275,8 +283,8 @@ void Optimizer::applyTier(PlayLayer* layer, int tier) {
         return;
     }
 
-    layer->m_lowDetailMode = tier >= 2;
-    layer->m_extraLDM = tier >= 3;
+    layer->m_lowDetailMode = m_loadLdm || tier >= 2;
+    layer->m_extraLDM = m_loadExtraLdm || tier >= 3;
     layer->m_disableCustomParticles = tier >= 2;
     layer->m_particleSystemLimit = particleLimitForTier(m_original.particleLimit, tier);
 
@@ -353,10 +361,10 @@ void Optimizer::updateHud(PlayLayer* layer, int tier) {
         std::snprintf(buffer, sizeof(buffer), "ZEROLAG  disabled  %4.0f fps", 1000.0 / m_emaMs);
     } else {
         std::snprintf(buffer, sizeof(buffer),
-            "ZEROLAG %4.0f fps %5.1f ms  T%d/%d %s | obj %d vis %d/%d near %d p%d",
+            "ZEROLAG %4.0f fps %5.1f ms  T%d/%d %s%s | obj %d vis %d/%d near %d p%d",
             1000.0 / m_emaMs, m_emaMs, tier, m_settings.maxTier,
-            m_settings.adaptive ? "A" : "F",
-            total, m_sampleVisible, m_sampleTotal, m_sampleNear, layer->m_particleCount);
+            m_settings.adaptive ? "A" : "F", m_loadLdm ? " LDM" : "",
+            total, m_sampleTotal, m_sampleVisible, m_sampleNear, layer->m_particleCount);
     }
     m_hud->setString(buffer);
 }

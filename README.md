@@ -7,11 +7,12 @@ ZeroLag measures real frame time while you play and trades visual detail for fra
 it has to, then gives the detail back when the frame budget allows it.
 
 ```
-ZEROLAG   61 fps   16.3 ms  T0/3 A | obj 214553 vis 240/1000 near 180 p37
+ZEROLAG  31 fps   31.0 ms  T3/3 A LDM | obj 147422 vis 5/1003 near 49 p0
 ```
 
 The `vis`/`near` sample tells you whether the engine is already culling objects before drawing
-them: if `vis` is close to `near`, draw-culling would be wasted work.
+them: if `vis` is close to `near`, draw-culling would be wasted work. `LDM` appears when load-time
+low detail was forced on a heavy level.
 
 ## What it does
 
@@ -94,6 +95,7 @@ The resulting `.geode` file goes in the game's `geode/mods` folder.
 | `max-tier` | 3 | Worst (lowest-quality) tier it may use. |
 | `fixed-tier` | 1 | Tier used when adaptive mode is off. |
 | `hide-visuals` | on | Allow tier 3 to hide background layers. |
+| `load-ldm` | on | Force low-detail mode while heavy levels (25k+ objects) are being built. |
 | `show-hud` | on | Frame-time overlay. |
 | `diagnostics` | off | Periodic log line with object visibility estimate. |
 
@@ -101,9 +103,10 @@ The resulting `.geode` file goes in the game's `geode/mods` folder.
 
 - This cannot make a device simulate faster than the game's fixed physics step allows. It targets
   rendering cost, which is where most "lag" on weak phones actually comes from.
-- Toggling low-detail flags mid-level may be a no-op for objects that were already created; the
-  particle and layer changes take effect immediately. Tiers are ordered so that the runtime-effective
-  knobs come first.
+- Toggling low-detail flags mid-level is a no-op for objects that were already created; GD applies
+  low detail while objects are being built. ZeroLag therefore forces low-detail mode at load time on
+  levels above 25 000 objects (when `load-ldm` is on and your tier ceiling allows it). The particle
+  limit and layer-visibility changes still take effect immediately during the run.
 - "Virtually no lag on *any* level on *any* device" is not something a mod can promise. This mod's
   job is to degrade gracefully instead of dropping frames.
 

@@ -19,6 +19,7 @@ struct Settings {
     int maxTier = 3;
     int fixedTier = 1;
     bool hideVisuals = true;
+    bool loadLdm = true;
     bool showHud = true;
     bool diagnostics = false;
 };
@@ -54,6 +55,11 @@ public:
     void tick(PlayLayer* layer);
     void markSettingsDirty();
 
+    // Low detail mode can only be applied while a level's objects are being created.
+    // The PlayLayer hook tells the optimizer whether it forced LDM at load time, so
+    // later tier changes never try to turn it back off.
+    void noteLoadLdm(bool lowDetail, bool extraLdm);
+
 private:
     Optimizer() = default;
 
@@ -71,6 +77,9 @@ private:
 
     int m_tier = -1;         // selected tier, -1 = not chosen yet
     int m_appliedTier = -1;  // tier currently applied to the engine
+
+    bool m_loadLdm = false;
+    bool m_loadExtraLdm = false;
 
     double m_emaMs = 16.7;
     double m_overSeconds = 0.0;

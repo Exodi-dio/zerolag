@@ -8,7 +8,7 @@
 	},
 	"id": "zerolag",
 	"name": "ZeroLag",
-	"version": "v0.1.1",
+	"version": "v0.1.2",
 	"developer": "Exodi-dio",
 	"description": "An adaptive quality governor that keeps Geometry Dash playable on weak devices, whatever the level throws at it.",
 	"links": {
@@ -67,6 +67,12 @@
 			"type": "bool",
 			"name": "Hide background layers at tier 3",
 			"description": "At the maximum performance tier, hide the background, middleground, second ground layer and shader layer.",
+			"default": true
+		},
+		"load-ldm": {
+			"type": "bool",
+			"name": "Force low detail on heavy levels",
+			"description": "On levels above 25 000 objects, force low-detail mode while the level is being built. GD only applies low detail while objects are created, so this is the only point where it actually reduces work.",
 			"default": true
 		},
 		"show-hud": {

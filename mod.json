@@ -1,0 +1,85 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
+	},
+	"id": "zerolag",
+	"name": "ZeroLag",
+	"version": "v0.1.0",
+	"developer": "Exodi-dio",
+	"description": "An adaptive quality governor that keeps Geometry Dash playable on weak devices, whatever the level throws at it.",
+	"links": {
+		"source": "https://github.com/Exodi-dio/zerolag"
+	},
+	"settings": {
+		"enabled": {
+			"type": "bool",
+			"name": "Enable ZeroLag",
+			"description": "Master switch. Turning this off restores the game's original settings immediately.",
+			"default": true
+		},
+		"adaptive": {
+			"type": "bool",
+			"name": "Adaptive quality",
+			"description": "Automatically drop the quality tier when frames run long, and raise it again when there is headroom.",
+			"default": true
+		},
+		"target-fps": {
+			"type": "int",
+			"name": "Target FPS",
+			"description": "The frame rate the governor aims for. Lower values trade detail for smoothness.",
+			"default": 60,
+			"min": 30,
+			"max": 240,
+			"control": "slider"
+		},
+		"min-tier": {
+			"type": "int",
+			"name": "Best allowed tier",
+			"description": "Lowest number = highest quality. The governor will never go above this quality.",
+			"default": 0,
+			"min": 0,
+			"max": 3,
+			"control": "slider"
+		},
+		"max-tier": {
+			"type": "int",
+			"name": "Worst allowed tier",
+			"description": "Highest number = lowest quality. The governor will never drop below this quality.",
+			"default": 3,
+			"min": 0,
+			"max": 3,
+			"control": "slider"
+		},
+		"fixed-tier": {
+			"type": "int",
+			"name": "Fixed tier (non-adaptive)",
+			"description": "Quality tier used when adaptive quality is off. 0 = full quality, 3 = maximum performance.",
+			"default": 1,
+			"min": 0,
+			"max": 3,
+			"control": "slider"
+		},
+		"hide-visuals": {
+			"type": "bool",
+			"name": "Hide background layers at tier 3",
+			"description": "At the maximum performance tier, hide the background, middleground, second ground layer and shader layer.",
+			"default": true
+		},
+		"show-hud": {
+			"type": "bool",
+			"name": "Show stats overlay",
+			"description": "Draw a small frame-time / tier / object readout in the corner during gameplay.",
+			"default": true
+		},
+		"diagnostics": {
+			"type": "bool",
+			"name": "Verbose diagnostics",
+			"description": "Log frame time, quality tier, particle count and visible-object estimates every few seconds.",
+			"default": false
+		}
+	}
+}

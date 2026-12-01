@@ -1,0 +1,50 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [android32, android64]
+    name: Build ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: geode-sdk/build-geode-mod-docker@v1
+        with:
+          target: ${{ matrix.target }}
+          upload: true
+
+  package:
+    name: Package & release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: geode-sdk/build-geode-mod-docker/merge@v1
+        id: merge
+        with:
+          upload: true
+
+      - name: Show output
+        run: find "${{ steps.merge.outputs.build-output }}" -type f -printf '%f %s bytes\n'
+
+      - name: Create release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "ZeroLag ${GITHUB_REF_NAME}" \
+            --notes "Automated Android build (arm32 + arm64) for ${GITHUB_REF_NAME}." \
+            "${{ steps.merge.outputs.build-output }}"/*.geode

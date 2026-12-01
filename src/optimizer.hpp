@@ -75,6 +75,7 @@ private:
     double m_emaMs = 16.7;
     double m_overSeconds = 0.0;
     double m_underSeconds = 0.0;
+    double m_hardSeconds = 0.0;
     bool m_haveLastFrame = false;
     std::chrono::steady_clock::time_point m_lastFrame;
 
@@ -82,6 +83,10 @@ private:
     double m_hudTimer = 0.0;
     double m_auditTimer = 0.0;
     bool m_settingsDirty = true;
+
+    int m_sampleTotal = 0;
+    int m_sampleVisible = 0;
+    int m_sampleNear = 0;
 
     cocos2d::CCLabelBMFont* m_hud = nullptr;
 };

@@ -8,7 +8,7 @@
 	},
 	"id": "zerolag",
 	"name": "ZeroLag",
-	"version": "v0.1.0",
+	"version": "v0.1.1",
 	"developer": "Exodi-dio",
 	"description": "An adaptive quality governor that keeps Geometry Dash playable on weak devices, whatever the level throws at it.",
 	"links": {

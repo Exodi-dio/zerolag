@@ -68,11 +68,15 @@ void Optimizer::attach(PlayLayer* layer) {
     m_emaMs = 16.7;
     m_overSeconds = 0.0;
     m_underSeconds = 0.0;
+    m_hardSeconds = 0.0;
     m_haveLastFrame = false;
     m_settingsTimer = 0.0;
     m_hudTimer = 0.0;
     m_auditTimer = 0.0;
     m_settingsDirty = true;
+    m_sampleTotal = 0;
+    m_sampleVisible = 0;
+    m_sampleNear = 0;
 
     readSettings();
 
@@ -111,6 +115,17 @@ void Optimizer::readSettings() {
     m_settings.showHud = mod->getSettingValue<bool>("show-hud");
     m_settings.diagnostics = mod->getSettingValue<bool>("diagnostics");
 
+    // target-fps has a minimum of 30 in mod.json, so 0 can only mean the integer
+    // settings failed to load (seen on some Android builds). Fall back to sane
+    // defaults instead of freezing the governor at tier 0.
+    if (m_settings.targetFps <= 0) {
+        log::warn("integer settings failed to load; using defaults");
+        m_settings.targetFps = 60;
+        m_settings.minTier = 0;
+        m_settings.maxTier = 3;
+        m_settings.fixedTier = 1;
+    }
+
     m_settings.minTier = std::clamp(m_settings.minTier, 0, kMaxTier);
     m_settings.maxTier = std::clamp(m_settings.maxTier, m_settings.minTier, kMaxTier);
     m_settings.fixedTier = std::clamp(m_settings.fixedTier, 0, kMaxTier);
@@ -129,6 +144,10 @@ void Optimizer::readSettings() {
         || previous.diagnostics != m_settings.diagnostics;
 
     if (changed) {
+        log::info("settings: enabled={} adaptive={} target={} min={} max={} fixed={} hide={} hud={} diag={}",
+            m_settings.enabled, m_settings.adaptive, m_settings.targetFps,
+            m_settings.minTier, m_settings.maxTier, m_settings.fixedTier,
+            m_settings.hideVisuals, m_settings.showHud, m_settings.diagnostics);
         m_appliedTier = -1; // force a re-apply with the new configuration
         if (m_tier >= 0) {
             m_tier = std::clamp(m_tier, m_settings.minTier, m_settings.maxTier);
@@ -209,6 +228,20 @@ void Optimizer::tick(PlayLayer* layer) {
             m_underSeconds = 0.0;
         }
 
+        // Way over budget: do not wait for the slow path, drop straight to the
+        // cheapest tier the user allows.
+        if (m_emaMs > budgetMs * 1.6) {
+            m_hardSeconds += frameSeconds;
+        } else {
+            m_hardSeconds = 0.0;
+        }
+        if (m_hardSeconds > 0.3 && m_tier < m_settings.maxTier) {
+            m_tier = m_settings.maxTier;
+            m_hardSeconds = 0.0;
+            m_overSeconds = 0.0;
+            log::info("hard drop to tier {}", m_tier);
+        }
+
         tier = m_tier;
     } else {
         tier = m_settings.fixedTier;
@@ -218,6 +251,8 @@ void Optimizer::tick(PlayLayer* layer) {
     tier = std::clamp(tier, 0, kMaxTier);
 
     if (tier != m_appliedTier) {
+        log::info("tier {} -> {} (ema {:.1f} ms, budget {:.1f} ms)",
+            m_appliedTier, tier, m_emaMs, 1000.0 / static_cast<double>(m_settings.targetFps));
         applyTier(layer, tier);
         m_appliedTier = tier;
     }
@@ -228,12 +263,10 @@ void Optimizer::tick(PlayLayer* layer) {
         updateHud(layer, tier);
     }
 
-    if (m_settings.diagnostics) {
-        m_auditTimer += frameMs;
-        if (m_auditTimer >= 3000.0) {
-            m_auditTimer = 0.0;
-            auditObjects(layer, tier);
-        }
+    m_auditTimer += frameMs;
+    if (m_auditTimer >= 2000.0) {
+        m_auditTimer = 0.0;
+        auditObjects(layer, tier);
     }
 }
 
@@ -315,13 +348,15 @@ void Optimizer::updateHud(PlayLayer* layer, int tier) {
     }
 
     const int total = layer->m_objects ? static_cast<int>(layer->m_objects->count()) : 0;
-    char buffer[192];
+    char buffer[256];
     if (!m_settings.enabled) {
         std::snprintf(buffer, sizeof(buffer), "ZEROLAG  disabled  %4.0f fps", 1000.0 / m_emaMs);
     } else {
         std::snprintf(buffer, sizeof(buffer),
-            "ZEROLAG  %4.0f fps  %5.1f ms  T%d  obj %d  p%d",
-            1000.0 / m_emaMs, m_emaMs, tier, total, layer->m_particleCount);
+            "ZEROLAG %4.0f fps %5.1f ms  T%d/%d %s | obj %d vis %d/%d near %d p%d",
+            1000.0 / m_emaMs, m_emaMs, tier, m_settings.maxTier,
+            m_settings.adaptive ? "A" : "F",
+            total, m_sampleVisible, m_sampleTotal, m_sampleNear, layer->m_particleCount);
     }
     m_hud->setString(buffer);
 }
@@ -335,28 +370,33 @@ void Optimizer::auditObjects(PlayLayer* layer, int tier) {
     const float cameraX = layer->m_player1 ? layer->m_player1->getPositionX() : 0.f;
     const float halfWidth = layer->m_halfCameraWidth > 1.f ? layer->m_halfCameraWidth : 320.f;
 
-    int sampled = 0;
-    int visible = 0;
-    int near = 0;
-    const int stride = std::max(1, total / 4000);
+    m_sampleTotal = 0;
+    m_sampleVisible = 0;
+    m_sampleNear = 0;
+    const int stride = std::max(1, total / 1000);
 
     for (int i = 0; i < total; i += stride) {
         auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(static_cast<unsigned int>(i)));
         if (!object) {
             continue;
         }
-        ++sampled;
+        ++m_sampleTotal;
         if (object->isVisible()) {
-            ++visible;
+            ++m_sampleVisible;
         }
         if (std::abs(object->getPositionX() - cameraX) <= halfWidth + 480.f) {
-            ++near;
+            ++m_sampleNear;
         }
     }
 
+    if (!m_settings.diagnostics) {
+        return;
+    }
+
     log::info(
-        "fps={:.1f} ms={:.2f} tier={} objects={} sampled={} visible={} near={} particles={} limit={}",
-        1000.0 / m_emaMs, m_emaMs, tier, total, sampled, visible, near,
+        "fps={:.1f} ms={:.2f} tier={}/{} objects={} sampled={} visible={} near={} particles={} limit={}",
+        1000.0 / m_emaMs, m_emaMs, tier, m_settings.maxTier, total,
+        m_sampleTotal, m_sampleVisible, m_sampleNear,
         layer->m_particleCount, layer->m_particleSystemLimit);
 }
 

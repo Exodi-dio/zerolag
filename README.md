@@ -7,8 +7,11 @@ ZeroLag measures real frame time while you play and trades visual detail for fra
 it has to, then gives the detail back when the frame budget allows it.
 
 ```
-ZEROLAG  61 fps   16.3 ms   T0   obj 214553   p37
+ZEROLAG   61 fps   16.3 ms  T0/3 A | obj 214553 vis 240/1000 near 180 p37
 ```
+
+The `vis`/`near` sample tells you whether the engine is already culling objects before drawing
+them: if `vis` is close to `near`, draw-culling would be wasted work.
 
 ## What it does
 
